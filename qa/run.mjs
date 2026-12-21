@@ -53,6 +53,8 @@ const NAMEK = {
 };
 // 決まりの問題の答え
 const FACT = { exp: null, hazure: ["4つ", "ヘクト", "デカ"], kai: ["4つ", "第27回国際度量衡総会", "2022年"] };
+// 決まりの問題の問いごとの答え（hazure・kai）
+const FQ = { "10のべきが3の倍数でない接頭語は、いくつ？": "4つ", "3つごとの並びからはずれる接頭語は、いくつ？": "4つ", "10のべきが3の倍数でない接頭語は、どれ？": "ヘクト", "記号が2文字の接頭語は、どれ？": "デカ", "2022年に新しく足された接頭語は、いくつ？": "4つ", "新しい接頭語を決めた会議は、どれ？": "第27回国際度量衡総会", "ロナ・クエタ・ロント・クエクトが足されたのは、いつ？": "2022年" };
 const SRC_RE = /^https:\/\/(www\.pref\.chiba\.lg\.jp\/keiryou\/keiryou-kentei\/si\.html|unit\.aist\.go\.jp\/qualmanmet\/nmijico\/meeting\/2022FY\/221115_27thCGPM\.pdf)$/;
 {
   const bad = {}, seen = {}, N = 3000;
@@ -82,7 +84,7 @@ const SRC_RE = /^https:\/\/(www\.pref\.chiba\.lg\.jp\/keiryou\/keiryou-kentei\/s
       } else {
         if (!(k.id in FACT)) why.push("表に無い種類");
         else if (k.id === "exp") { const nm = (P.q.match(/「(.+?)」/) || [])[1], t = byName[nm]; if (!t || P.ans !== POWS(t.e)) why.push("答えが表の10のべきとちがう"); if (P.opts.some((o) => !/^10の-?\d+乗$/.test(o))) why.push("10のべきの形でない選び肢"); if (!P.opts.includes(POWS(-t.e))) why.push("符号だけちがう相手が無い"); }
-        else if (!FACT[k.id].includes(P.ans)) why.push("答えが出典とちがう");
+        else if (FQ[P.q] === undefined || P.ans !== FQ[P.q]) why.push("答えが出典とちがう（問いごとの表と合わない）");
         if (k.id === "hazure" && /ヘクト/.test(P.ans) && P.opts.some((o) => ["デカ", "デシ", "センチ"].includes(o))) why.push("答えが2つになる（ヘクト以外の3つごとでない接頭語が並ぶ）");
         if (k.id === "hazure" && /どれ？/.test(P.q) && /2文字/.test(P.q) && P.opts.some((o) => o !== "デカ" && byName[o] && byName[o].s.length > 1)) why.push("記号が2文字の接頭語が2つ並ぶ");
         if (P.grp) why.push("決まりの問題に2段目がある");
@@ -452,7 +454,7 @@ try {
     const wg = await q.evaluate(() => Object.keys(__nm.G.GROUPS).find((x) => x !== __nm.cur().P.grp));
     await q.click(`.why button[data-g="${wg}"]`);
     check("2段目でまちがえると ✕ ちがう（破線）・もう一度選べる", await q.locator(".why button.ng").count() === 1 && (await q.textContent("#msg")).includes("✕"));
-    check("2段目でまちがえると、考える向き（日の数から1を引く・6つでひと回り）が出る", (await q.textContent("#msg")).includes("1を引き") && (await q.textContent("#msg")).includes("ひと回り"));
+    check("2段目でまちがえると、考える向き（10のべきの大きさ）が出る", (await q.textContent("#msg")).includes("10のべき") && !/六曜|日の数/.test(await q.textContent("#msg")));
     await q.click("#hint");
     const ng1 = await q.locator(".why button:disabled").count();
     check("2段目のヒントは、まちがえた目安とは別のちがう目安を消す（★を使って何も消えないことが無い。2026-11-11 CodeRabbit）", ng1 === 2 && await q.locator(".why button:not(:disabled)").count() === 4, ng1);

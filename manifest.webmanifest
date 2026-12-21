@@ -1,7 +1,7 @@
 {
   "name": "接頭語よみ",
   "short_name": "接頭語よみ",
-  "description": "旧暦の月日から六曜を当てる1日5問",
+  "description": "記号や10のべきからSI接頭語を当てる1日5問",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
