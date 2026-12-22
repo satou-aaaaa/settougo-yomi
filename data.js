@@ -58,6 +58,20 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 数の選び肢は、2026-12-24 以降の日と練習だけ「正解より小さい選び肢の数」をどれも同じ割合にする（正解がいつも大きさの真ん中、をなくす。過去の日の問題は変えない）
+  let FRESH = false;
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) * (ms[0].endsWith("万") ? 1e4 : 1) : NaN; };
+  function wrongOf(R, ans, ws, n) {
+    const u = [...new Set(ws)].filter((x) => x !== ans), byNum = new Map(u.map((x) => [numOf(x), x]));
+    if (!FRESH || typeof ans !== "string" || !Number.isFinite(numOf(ans)) || byNum.has(NaN) || byNum.size !== u.length || byNum.size < n || byNum.has(numOf(ans))) return pickN(R, ws, n);
+    return wrongByRank(R, numOf(ans), [...byNum.keys()], n).map((v) => byNum.get(v));
+  }
   const MEDIA = { sym: "記号", pow: "10のべき", unit: "身近な量", chain: "並び", case: "大文字・小文字", fact: "決まり" };
 
   // 名前の選び肢：やさしいは3つ、ふつう・むずかしいは4つ。むずかしいはまぎらわしい相手 p を必ず入れる
@@ -85,7 +99,7 @@
   // 決まりの問題：[問い, 答え, まちがいの候補]を問題ごとに1つ選ぶ。まちがいは lv0 で2つ、ほかは3つ
   function factQ(items) {
     return (R, lv) => {
-      const si = ri(R, 0, items.length - 1), [q, ans, ws, why] = items[si], ds = pickN(R, ws, lv === 0 ? 2 : 3);
+      const si = ri(R, 0, items.length - 1), [q, ans, ws0, why, more = []] = items[si], ws = FRESH ? ws0.concat(more) : ws0, ds = wrongOf(R, ans, ws, lv === 0 ? 2 : 3); // more：2026-12-24 以降の日と練習だけ使う、まちがいの候補の足し
       return { type: "fact", media: MEDIA.fact, q, opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => ws.indexOf(d)).join(".")}`, why };
     };
   }
@@ -141,8 +155,8 @@
       }),
     A("hazure", 2, "3つごとでない接頭語", "10・100・0.1・0.01倍の4つです。", "デカ・ヘクト・デシ・センチの4つだけが3つごとではありません。", "デカ・ヘクト・デシ・センチが、3つごとでない4つです。", ["chiba"],
       factQ([
-        ["10のべきが3の倍数でない接頭語は、いくつ？", "4つ", ["2つ", "3つ", "5つ", "6つ"], "10・100・0.1・0.01倍の、デカ・ヘクト・デシ・センチの4つです。"],
-        ["3つごとの並びからはずれる接頭語は、いくつ？", "4つ", ["2つ", "3つ", "5つ", "6つ"], "10・100・0.1・0.01倍の、デカ・ヘクト・デシ・センチの4つです。"],
+        ["10のべきが3の倍数でない接頭語は、いくつ？", "4つ", ["2つ", "3つ", "5つ", "6つ"], "10・100・0.1・0.01倍の、デカ・ヘクト・デシ・センチの4つです。", ["1つ", "7つ"]],
+        ["3つごとの並びからはずれる接頭語は、いくつ？", "4つ", ["2つ", "3つ", "5つ", "6つ"], "10・100・0.1・0.01倍の、デカ・ヘクト・デシ・センチの4つです。", ["1つ", "7つ"]],
         ["10のべきが3の倍数でない接頭語は、どれ？", "ヘクト", ["キロ", "メガ", "ミリ", "ナノ"], "ヘクトは10の2乗で、3の倍数ではありません。"],
         ["記号が2文字の接頭語は、どれ？", "デカ", ["ヘクト", "デシ", "センチ", "キロ"], "デカの記号は「da」です。"],
       ])),
@@ -167,6 +181,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
+    FRESH = freshTag(tag, "2026-12-24");
     const p = k.make(rng(seedOf(tag)), k.lv), grp = p.grp || null;
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, ...p, why: p.why || k.why, grp, gwhy: grp ? p.gwhy || GRP_WHY[grp] : "", src: [...new Set([...k.src, ...(grp ? GSRC[grp] : [])])].map((s) => SRC[s]) };
   }
